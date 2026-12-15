@@ -74,3 +74,33 @@
   sambung frontend wallet devnet (butuh SOL devnet untuk deploy),
   leaderboard PDA, video + submit sebelum 22 Des 17:00 WIB atas kata
   eksplisit tuan.
+
+## Hari 1 lanjutan 2 — VRF + oracle + leaderboard (15 Des 2026 malam WIB)
+- Tuan: "Okey lanjutkan". Tiga langkah berikutnya selesai di program
+  Anchor `play-the-market` (feature `vrf` ephemeral-rollups-sdk 0.16.2):
+  1. **VRF event**: `request_event` di ER (scoped randomness, antrian
+     ephemeral) -> `callback_event` slot berikutnya menetapkan multiplier
+     x1 50% / x1.5 25% / x2 15% / x3 10%. Pemain tidak bisa memilih;
+     default x1 bila callback belum datang.
+  2. **Oracle harga**: `flip` + `settle_and_undelegate` tidak lagi
+     menerima harga kiriman klien; harga dibaca dari akun Pyth
+     `PriceUpdateV2` (owner = Pyth receiver, feed id SOL/USD
+     ef0d8b6f..., umur <=60 dtk, conf <=1%). Parser layout PriceUpdateV2
+     ditulis manual (crate pyth tidak ada di cache offline) + unit test.
+  3. **Leaderboard PDA**: `record_result` di base layer melipat ronde
+     settled ke PDA stats `["stats", player]` (rounds/total/best) lalu
+     menutup PDA ronde (rent kembali) — double-record mustahil.
+- Test MagicSVM alur penuh LULUS: initialize -> delegate -> request VRF
+  -> warp 1 slot callback (event resolved, multiplier valid) -> flip
+  oracle $100/$102 -> settle oracle $101 (298 bps x multiplier) ->
+  record (stats benar) -> record kedua ditolak. Flip dengan oracle basi
+  ditolak `StaleOraclePrice`. Unit test Rust 4/4, JS lulus.
+- Catatan simulator: menulis PDA ronde di base sesudah undelegate
+  memicu owner kembali ke delegation program di MagicSVM; desain
+  close-on-record menghindari itu dan hemat rent.
+- Label jujur: belum ter-deploy devnet (SOL devnet masih 0, faucet tidak
+  dicoba lagi), jadi VRF/oracle terbukti di MagicSVM saja, belum tx live.
+  Frontend belum disambung ke ix baru.
+- Berikutnya: sambung frontend (wallet + ix VRF/oracle/record), polish,
+  video demo, cek form submit; submit hanya atas kata eksplisit tuan
+  sebelum 22 Des 17:00 WIB.

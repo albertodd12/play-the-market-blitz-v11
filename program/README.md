@@ -5,21 +5,25 @@ Program ID (local/devnet target): `7NxdM45ogDygecamStEoaTE3xHnD3wCVsosR9jx9iEgx`
 Pola mengikuti contoh resmi MagicBlock `counter/anchor`
 (`magicblock-labs/magicblock-engine-examples`, MIT):
 
-- `initialize_round(round_id, start_price_e6, event_multiplier_x10)` —
-  base layer, buat PDA ronde `["round", player, round_id]`, mulai FLAT.
+- `initialize_round(round_id)` — base layer, buat PDA ronde
+  `["round", player, round_id]`, mulai FLAT, event x1 belum resolved.
 - `delegate_round(round_id)` — base layer, delegate PDA ke ER validator
   (remaining account pertama bila diberikan).
-- `flip(round_id, direction, price_e6)` — ER gasless, kunci PnL posisi
-  lama (bps), buka posisi baru.
-- `settle_and_undelegate(round_id, price_e6)` — ER, hitung poin
-  (total bps × multiplier event), commit + undelegate ke base layer.
+- `request_event(round_id, client_seed)` — ER, minta randomness VRF;
+  `callback_event(randomness)` slot berikutnya menetapkan multiplier
+  x1/x1.5/x2/x3 (50/25/15/10%). Pemain tidak bisa memilih event.
+- `flip(round_id, direction)` — ER gasless, harga dari akun oracle Pyth
+  `PriceUpdateV2` SOL/USD (owner/feed/umur/conf divalidasi), kunci PnL
+  posisi lama (bps), buka posisi baru.
+- `settle_and_undelegate(round_id)` — ER, settle di harga oracle, hitung
+  poin (total bps × multiplier event), commit + undelegate ke base layer.
+- `record_result(round_id)` — base layer, lipat ronde ke PDA leaderboard
+  `["stats", player]` (rounds/total/best) dan tutup PDA ronde.
 
-Label jujur interim (lihat `../BUILD-PLAN.md`):
-
-- Harga masih kiriman klien (`price_e6` = USD × 1e6) sampai langkah oracle
-  on-chain selesai — settle **belum** anti-cheat.
-- Multiplier event diset saat initialize sampai VRF request/callback
-  selesai.
+Label jujur interim (lihat `../BUILD-PLAN.md`): program belum ter-deploy
+ke devnet (SOL devnet 0), jadi VRF/oracle/leaderboard terbukti di
+MagicSVM lokal saja, belum dengan tx live. Frontend belum disambung ke
+instruction baru ini.
 
 ## Build + test lokal (tanpa SOL devnet)
 
@@ -35,5 +39,6 @@ cargo test --offline --manifest-path tests-magicsvm-rs/Cargo.toml
 ```
 
 Test MagicSVM menjalankan alur penuh lokal: initialize → delegate →
-flip LONG → flip SHORT → settle_and_undelegate, lalu assert state
-ter-commit di base layer dan PDA kembali dimiliki program ini.
+request VRF → callback → flip LONG/SHORT di harga oracle → settle →
+record leaderboard, termasuk penolakan oracle basi dan double-record.
+Jalankan test dari dalam `tests-magicsvm-rs/` agar config vendor terbaca.
