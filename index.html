@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play the Market — 60s Long/Short Battle (Solana Blitz v11)</title>
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>PLAY THE MARKET</h1>
+    <p class="sub">60-detik Long/Short battle vs harga SOL live · Solana Blitz v11</p>
+  </div>
+  <div class="badges" id="badges">
+    <span class="badge" id="badge-price">HARGA: …</span>
+    <span class="badge stub" id="badge-vrf">VRF: STUB LOKAL</span>
+    <span class="badge stub" id="badge-er">ER: STUB (health-check saja)</span>
+  </div>
+</header>
+
+<main>
+  <section class="arena card">
+    <div class="price-row">
+      <div>
+        <div class="label">SOL / USD</div>
+        <div class="price" id="price">$—</div>
+        <div class="src" id="price-src">menghubungkan feed…</div>
+      </div>
+      <div class="timer-wrap">
+        <div class="label">SISA WAKTU</div>
+        <div class="timer" id="timer">60.0</div>
+        <div class="bar"><div id="timer-bar"></div></div>
+      </div>
+      <div class="event" id="event-card">
+        <div class="label">EVENT RONDE <span class="tiny">(nanti: VRF)</span></div>
+        <div class="event-name" id="event-name">—</div>
+        <div class="src" id="event-desc">Mulai ronde untuk menarik event.</div>
+      </div>
+    </div>
+
+    <canvas id="chart" width="920" height="260"></canvas>
+
+    <div class="score-row">
+      <div class="score you">
+        <div class="label">KAMU <span id="you-pos" class="pos flat">FLAT</span></div>
+        <div class="points" id="you-points">0</div>
+        <div class="src" id="you-pnl">PnL 0.000%</div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="score bot">
+        <div class="label">GHOST BOT <span id="bot-pos" class="pos flat">FLAT</span></div>
+        <div class="points" id="bot-points">0</div>
+        <div class="src" id="bot-pnl">PnL 0.000% · momentum</div>
+      </div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button id="btn-long" class="long" disabled>▲ LONG</button>
+      <button id="btn-flat" class="flat" disabled>■ FLAT</button>
+      <button id="btn-short" class="short" disabled>▼ SHORT</button>
+    </div>
+
+    <div class="start-row">
+      <label>Durasi
+        <select id="duration">
+          <option value="15">15 dtk (sprint)</option>
+          <option value="30">30 dtk</option>
+          <option value="60" selected>60 dtk (resmi)</option>
+        </select>
+      </label>
+      <input id="player-name" maxlength="16" placeholder="Nama leaderboard" value="tuan">
+      <button id="btn-start" class="start">▶ MULAI RONDE</button>
+      <span class="result" id="result"></span>
+    </div>
+    <p class="how">Cara main: tekan LONG bila yakin harga naik, SHORT bila turun, FLAT untuk mengunci PnL.
+    Flip kapan pun selama ronde — PnL posisi lama terkunci saat flip. Kalahkan Ghost Bot (momentum) untuk menang.</p>
+  </section>
+
+  <aside class="card">
+    <h2>Leaderboard lokal</h2>
+    <ol id="leaderboard"></ol>
+    <p class="src">Tersimpan di localStorage browser ini. Versi on-chain: skor final di-commit
+    dari Ephemeral Rollup ke Solana devnet (belum tersambung — lihat BUILD-PLAN.md).</p>
+    <h2>Status integrasi</h2>
+    <ul class="status">
+      <li><b class="ok">NYATA</b> Harga live SOL (Coinbase → Kraken → CoinGecko)</li>
+      <li><b class="ok">NYATA</b> Health-check endpoint ER devnet MagicBlock</li>
+      <li><b class="stub-t">STUB</b> Event ronde: acak lokal, belum VRF on-chain</li>
+      <li><b class="stub-t">STUB</b> Flip/skor: lokal, belum transaksi ER</li>
+      <li><b class="stub-t">STUB</b> Leaderboard: localStorage, belum PDA on-chain</li>
+    </ul>
+  </aside>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

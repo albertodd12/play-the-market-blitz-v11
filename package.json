@@ -1,0 +1,1 @@
+{"description":"Solana Blitz v11 scaffold: 60s Long/Short battle vs live SOL price. ER/VRF masih stub, lihat BUILD-PLAN.md.","name":"play-the-market-blitz-v11","private":true,"scripts":{"start":"node server.mjs","test":"node test/logic.test.mjs"},"type":"module","version":"0.1.0"}

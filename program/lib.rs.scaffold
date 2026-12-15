@@ -1,0 +1,116 @@
+// =====================================================================
+// SCAFFOLD — BELUM DIKOMPILASI, BELUM DI-DEPLOY, JANGAN DIKLAIM JALAN.
+// Kerangka program Anchor "play-the-market" mengikuti dua pola resmi:
+//   ER : anchor-counter (magicblock-engine-examples) — #[ephemeral],
+//        delegate / commit / commitAndUndelegate
+//   VRF: roll-dice (docs VRF Quickstart) — request + callback #[vrf]
+// Nama API SDK di bawah dari docs (14 Des 2026); tanda tangan persisnya
+// WAJIB dicek ulang ke versi SDK yang terpasang saat build hari 2-3,
+// karena docs quickstart tidak menampilkan seluruh snippet di teks.
+// Toolchain yang dibutuhkan (docs): Solana 3.1.9, Rust 1.89.0,
+// Anchor 1.0.2, Node 24.10.0 — belum terpasang di host scaffold ini.
+// =====================================================================
+use anchor_lang::prelude::*;
+use ephemeral_rollups_sdk::anchor::{delegate_account, ephemeral};
+// use ephemeral_vrf_sdk::anchor::vrf;
+// use ephemeral_vrf_sdk::instructions::{create_request_randomness_ix, RequestRandomnessParams};
+
+declare_id!("11111111111111111111111111111111"); // TODO: ganti setelah `anchor keys sync`
+
+#[ephemeral]
+#[program]
+pub mod play_the_market {
+    use super::*;
+
+    /// Base layer: buat PDA ronde pemain.
+    pub fn initialize_round(ctx: Context<InitializeRound>, round_id: u64) -> Result<()> {
+        let round = &mut ctx.accounts.round;
+        round.player = ctx.accounts.player.key();
+        round.round_id = round_id;
+        round.direction = 0; // 0 flat, 1 long, -1 short
+        round.locked_pnl_bps = 0;
+        round.event_multiplier_x10 = 10; // diisi callback VRF
+        round.settled = false;
+        Ok(())
+    }
+
+    /// Base layer: delegate PDA ronde ke ER validator Asia devnet
+    /// (MAS1Dt9qreoRMQ14YQuhg8UTZMMzDdKhmkZMECCzk57).
+    pub fn delegate_round(ctx: Context<DelegateRound>) -> Result<()> {
+        // TODO hari 3: delegate_account(...) pola anchor-counter,
+        // validator disebut eksplisit di instruksi delegasi.
+        let _ = ctx;
+        Ok(())
+    }
+
+    /// ER (gasless): minta event ronde dari VRF, queue DEFAULT_EPHEMERAL_QUEUE
+    /// (request VRF di dalam ER gratis). Hasil datang ASYNC di callback.
+    pub fn request_event(ctx: Context<RequestEvent>, seed: [u8; 32]) -> Result<()> {
+        // TODO hari 4: create_request_randomness_ix(RequestRandomnessParams {
+        //   callback_discriminator: instruction::CallbackEvent::DISCRIMINATOR.to_vec(),
+        //   oracle_queue: DEFAULT_EPHEMERAL_QUEUE, seed, .. })
+        // lalu ctx.accounts.invoke_signed_vrf(&payer, &ix)?;
+        let _ = (ctx, seed);
+        Ok(())
+    }
+
+    /// Callback VRF: HANYA boleh dipanggil VRF program (validasi signer PDA
+    /// identitas). randomness[0] -> event, sama seperti eventFromRandomByte()
+    /// di src/logic.js (calm x1 / volatile x2 / turbo x1.5 / risky x3).
+    pub fn callback_event(ctx: Context<CallbackEvent>, randomness: [u8; 32]) -> Result<()> {
+        let round = &mut ctx.accounts.round;
+        round.event_multiplier_x10 = match randomness[0] {
+            0..=102 => 10,   // calm 40%
+            103..=178 => 20, // volatile 30%
+            179..=230 => 15, // turbo 20%
+            _ => 30,         // risky 10%
+        };
+        Ok(())
+    }
+
+    /// ER (gasless, skipPreflight di klien): flip posisi. Harga acuan dari
+    /// oracle harga MagicBlock / Pyth — TODO hari 4-5, JANGAN percaya harga
+    /// kiriman klien (itu celah cheat utama desain ini, lihat BUILD-PLAN).
+    pub fn flip(ctx: Context<Flip>, direction: i8) -> Result<()> {
+        let round = &mut ctx.accounts.round;
+        require!(!round.settled, GameError::AlreadySettled);
+        require!((-1..=1).contains(&direction), GameError::BadDirection);
+        round.direction = direction;
+        round.flips += 1;
+        Ok(())
+    }
+
+    /// ER: kunci skor akhir lalu commit + undelegate ke base layer.
+    pub fn settle_and_undelegate(ctx: Context<Settle>) -> Result<()> {
+        let round = &mut ctx.accounts.round;
+        round.settled = true;
+        // TODO hari 5: hitung poin dari PnL bps x multiplier, tulis ke
+        // PDA leaderboard, lalu commit_accounts + undelegate pola counter.
+        Ok(())
+    }
+}
+
+#[account]
+pub struct PlayerRound {
+    pub player: Pubkey,
+    pub round_id: u64,
+    pub direction: i8,
+    pub entry_price_e6: u64,   // harga x1e6 saat posisi dibuka
+    pub locked_pnl_bps: i64,   // PnL terkunci dari flip sebelumnya
+    pub flips: u32,
+    pub event_multiplier_x10: u16,
+    pub final_points: i64,
+    pub settled: bool,
+}
+
+// TODO hari 2-3: definisikan Context structs (InitializeRound, DelegateRound,
+// RequestEvent #[vrf], CallbackEvent dengan signer identitas VRF, Flip, Settle)
+// mengikuti anchor-counter + roll-dice.
+
+#[error_code]
+pub enum GameError {
+    #[msg("Ronde sudah settle")]
+    AlreadySettled,
+    #[msg("Arah harus -1, 0, atau 1")]
+    BadDirection,
+}
