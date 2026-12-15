@@ -39,3 +39,14 @@
 4. VRF dari pola roll-dice; frontend sambung wallet devnet.
 5. Cek form submit resmi terbuka; submit hanya atas kata eksplisit tuan
    sebelum 22 Des 17:00 WIB.
+- Faucet devnetfaucet.org: GitHub albertodd12 terotorisasi, tapi syarat
+  follow @ferric + post X — TIDAK dilakukan (aturan tanpa X tuan).
+- Faucet QuickNode: ditolak, wallet wajib punya saldo mainnet kecil.
+- devnet-pow: install gagal 2x (crates.io transfer timeout); lagipula
+  payer tetap butuh >=5000 lamport untuk fee, jadi PoW tidak bisa
+  bootstrap dari saldo 0.
+- Saldo devnet wallet hackathon + Phantom: 0 SOL (dicek live).
+- Opsi buka blokir SOL devnet: (a) tuan airdrop manual 1x di
+  faucet.solana.com ke alamat di atas, (b) tuan izinkan post X untuk
+  devnetfaucet.org 20 SOL, (c) lanjut local validator/MagicSVM dulu
+  sambil retry faucet lain. Build lokal tidak berhenti.
