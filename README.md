@@ -1,10 +1,12 @@
-# Play the Market — Solana Blitz v11 scaffold
+# Play the Market — Solana Blitz v11
 
 60-detik Long/Short battle vs harga SOL live, lawan Ghost Bot momentum,
-event ronde bermultiplier. Prototipe web lokal yang bisa dimainkan sekarang;
-integrasi MagicBlock Ephemeral Rollup + VRF masih **stub berlabel jelas**
-(lihat `BUILD-PLAN.md` untuk status nyata vs stub, arsitektur, jadwal
-15–22 Des 2026, dan risiko).
+event ronde bermultiplier. Prototipe web lokal yang bisa dimainkan sekarang.
+Program Anchor `play-the-market` (initialize/delegate/flip/
+settle_and_undelegate) sudah ter-build dan lulus test MagicSVM lokal
+(alur ER penuh tanpa SOL devnet); VRF + oracle harga + sambungan frontend
+masih **stub berlabel jelas** (lihat `BUILD-PLAN.md` untuk status nyata vs
+stub, arsitektur, jadwal 15–22 Des 2026, dan risiko).
 
 ## Jalankan
 
@@ -26,5 +28,6 @@ Coinbase → Kraken → CoinGecko (Binance terblokir geo dari host ini).
   validator devnet, antrian VRF)
 - `src/magicblock/er-client.js` — STUB ER (+ health-check devnet NYATA)
 - `src/magicblock/vrf-client.js` — STUB VRF lokal (tidak verifiable)
-- `program/lib.rs.scaffold` — kerangka Anchor, belum dikompilasi
+- `program/` — program Anchor `play-the-market` + test MagicSVM
+  (`program/README.md`); `program/lib.rs.scaffold` kerangka awal historis
 - `BUILD-PLAN.md` — rencana build hackathon 7 hari

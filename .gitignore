@@ -5,3 +5,6 @@ target/
 .anchor/
 examples/
 pow-faucet/
+program/vendor-test/
+program/tests-magicsvm-rs/.cargo/
+program/tests-magicsvm-rs/target/
