@@ -2,6 +2,7 @@ import { Round, pnlToPoints } from "./logic.js";
 import { PriceFeed } from "./price-feed.js";
 import { requestRoundEvent } from "./magicblock/vrf-client.js";
 import { checkErHealth } from "./magicblock/er-client.js";
+import { OnChainClient } from "./magicblock/onchain-client.js";
 
 const $ = (id) => document.getElementById(id);
 const feed = new PriceFeed({ intervalMs: 2000 });
@@ -11,6 +12,11 @@ let roundEndsAt = 0;
 let roundDurationMs = 60000;
 let lastPrice = null;
 let raf = null;
+// On-chain mode state (devnet). chain=null in local mode.
+let chain = null;
+let chainRoundId = null;
+const chainStatus = (msg) => { $("chain-status").textContent = msg; };
+const MULT_EVENT = { 10: ["Pasar Tenang", 1], 15: ["Turbo Round", 1.5], 20: ["Volatilitas x2", 2], 30: ["High Risk", 3] };
 
 const LB_KEY = "play-the-market-leaderboard-v1";
 const loadLb = () => { try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch { return []; } };
@@ -100,6 +106,7 @@ function setControlsEnabled(on) {
 
 async function startRound() {
   if (lastPrice == null) { $("result").textContent = "Tunggu harga pertama…"; return; }
+  if ($("mode").value === "onchain") return startRoundOnChain();
   setControlsEnabled(false);
   $("btn-start").disabled = true;
   $("result").textContent = "Menarik event ronde…";
@@ -124,7 +131,99 @@ async function startRound() {
   loop();
 }
 
+/**
+ * On-chain round (devnet): initialize -> delegate -> request_event (VRF in
+ * ER) -> poll multiplier -> flips as ER txs -> settle_and_undelegate ->
+ * record_result. Local Round mirrors display scoring vs the bot.
+ * Honest label: program not deployed yet, so the first tx will fail with a
+ * clear status until deploy lands — nothing is faked.
+ */
+async function startRoundOnChain() {
+  if (!chain?.player) { chainStatus("Connect wallet Phantom (Devnet) dulu."); return; }
+  setControlsEnabled(false);
+  $("btn-start").disabled = true;
+  chainRoundId = Math.floor(Date.now() / 1000);
+  try {
+    chainStatus("Cek program ter-deploy di devnet…");
+    if (!(await chain.programDeployed())) {
+      chainStatus("Program belum ter-deploy di devnet (0 SOL devnet) — mode on-chain belum bisa jalan. Main mode lokal dulu.");
+      $("btn-start").disabled = false;
+      return;
+    }
+    chainStatus("Tx initialize_round (base)… setujui di Phantom");
+    chainStatus(`initialize: ${await chain.initializeRound(chainRoundId)}`);
+    chainStatus("Tx delegate_round ke ER (base)…");
+    chainStatus(`delegate: ${await chain.delegateRound(chainRoundId)}`);
+    chainStatus("Tx request_event VRF (ER)…");
+    chainStatus(`request_event: ${await chain.requestEvent(chainRoundId)}`);
+    // Poll ER for the VRF callback (multiplier), up to ~20s.
+    let mult = 10, resolved = false;
+    for (let i = 0; i < 40 && !resolved; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const st = await chain.fetchRound(chainRoundId).catch(() => null);
+      if (st?.eventResolved) { mult = st.eventMultiplierX10; resolved = true; }
+    }
+    const [name, m] = MULT_EVENT[mult] || MULT_EVENT[10];
+    $("event-name").textContent = name;
+    $("event-desc").textContent = resolved
+      ? `Multiplier x${m} dari VRF MagicBlock on-chain (callback ER).`
+      : "VRF callback belum mendarat — ronde jalan x1, multiplier menyusul on-chain.";
+    $("badge-vrf").textContent = "VRF: ON-CHAIN (ER)";
+    $("badge-vrf").className = "badge live";
+    roundDurationMs = Number($("duration").value) * 1000;
+    round = new Round(lastPrice, { id: "onchain", name, desc: "", multiplier: m });
+    roundEndsAt = Date.now() + roundDurationMs;
+    $("result").textContent = "";
+    setControlsEnabled(true);
+    renderScores(lastPrice);
+    const loop = () => {
+      const left = Math.max(0, roundEndsAt - Date.now());
+      $("timer").textContent = (left / 1000).toFixed(1);
+      $("timer-bar").style.width = `${(left / roundDurationMs) * 100}%`;
+      if (left <= 0) return finishRound();
+      raf = requestAnimationFrame(loop);
+    };
+    cancelAnimationFrame(raf);
+    loop();
+  } catch (err) {
+    chainStatus(`On-chain gagal: ${err.message || err}`);
+    $("btn-start").disabled = false;
+  }
+}
+
+async function flipOnChain(dir) {
+  if (!chain?.player || chainRoundId == null) return;
+  try {
+    const oracle = await chain.oracleStatus().catch(() => null);
+    if (oracle && oracle.ageSec > 60)
+      chainStatus(`Oracle Pyth umur ${oracle.ageSec}dtk (>60) — flip mungkin ditolak program (stale), tetap dikirim…`);
+    const sig = await chain.flip(chainRoundId, dir);
+    chainStatus(`flip ${dir} tx ER: ${sig}`);
+  } catch (err) {
+    chainStatus(`flip on-chain gagal: ${err.message || err}`);
+  }
+}
+
+async function settleOnChain() {
+  if (!chain?.player || chainRoundId == null) return;
+  try {
+    chainStatus("Tx settle_and_undelegate (ER)…");
+    chainStatus(`settle: ${await chain.settle(chainRoundId)}`);
+    await new Promise((r) => setTimeout(r, 3000)); // commit ke base
+    chainStatus("Tx record_result (base, leaderboard PDA)…");
+    chainStatus(`record: ${await chain.recordResult(chainRoundId)}`);
+    const stats = await chain.fetchStats().catch(() => null);
+    if (stats) chainStatus(
+      `Leaderboard on-chain: ${stats.rounds} ronde, total ${stats.totalPoints} poin, terbaik ${stats.bestPoints}.`);
+  } catch (err) {
+    chainStatus(`settle/record on-chain gagal: ${err.message || err}`);
+  } finally {
+    chainRoundId = null;
+  }
+}
+
 function finishRound() {
+  const wasOnChain = chainRoundId != null;
   const s = round.settle(lastPrice);
   round = null;
   setControlsEnabled(false);
@@ -140,16 +239,39 @@ function finishRound() {
     points: s.playerPoints, result: s.result,
     duration: roundDurationMs / 1000, event: s.event.name, at: new Date().toISOString(),
   });
+  if (wasOnChain) settleOnChain();
 }
 
 for (const [id, dir] of [["btn-long", 1], ["btn-flat", 0], ["btn-short", -1]])
-  $(id).addEventListener("click", () => { if (round && lastPrice) { round.flip(dir, lastPrice); renderScores(lastPrice); } });
+  $(id).addEventListener("click", () => {
+    if (round && lastPrice) { round.flip(dir, lastPrice); renderScores(lastPrice); if (chainRoundId != null) flipOnChain(dir); }
+  });
 addEventListener("keydown", (e) => {
   if (!round || !lastPrice) return;
   const dir = { ArrowUp: 1, ArrowDown: -1, " ": 0 }[e.key];
-  if (dir !== undefined) { e.preventDefault(); round.flip(dir, lastPrice); renderScores(lastPrice); }
+  if (dir !== undefined) {
+    e.preventDefault(); round.flip(dir, lastPrice); renderScores(lastPrice);
+    if (chainRoundId != null) flipOnChain(dir);
+  }
 });
 $("btn-start").addEventListener("click", startRound);
+$("mode").addEventListener("change", () => {
+  $("btn-wallet").hidden = $("mode").value !== "onchain";
+});
+$("btn-wallet").addEventListener("click", async () => {
+  try {
+    chain = new OnChainClient();
+    const addr = await chain.connectWallet();
+    const deployed = await chain.programDeployed().catch(() => false);
+    $("badge-chain").textContent = `ON-CHAIN: ${addr.slice(0, 4)}…${addr.slice(-4)} (devnet)`;
+    $("badge-chain").className = "badge live";
+    chainStatus(deployed
+      ? "Wallet connect, program ter-deploy. Siap ronde on-chain."
+      : "Wallet connect. Program belum ter-deploy di devnet — ronde on-chain menunggu deploy.");
+  } catch (err) {
+    chainStatus(`Connect gagal: ${err.message || err}`);
+  }
+});
 
 renderLb();
 feed.start();

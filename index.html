@@ -16,6 +16,7 @@
     <span class="badge" id="badge-price">HARGA: …</span>
     <span class="badge stub" id="badge-vrf">VRF: STUB LOKAL</span>
     <span class="badge stub" id="badge-er">ER: STUB (health-check saja)</span>
+    <span class="badge stub" id="badge-chain">ON-CHAIN: BELUM CONNECT</span>
   </div>
 </header>
 
@@ -70,9 +71,17 @@
         </select>
       </label>
       <input id="player-name" maxlength="16" placeholder="Nama leaderboard" value="tuan">
+      <label>Mode
+        <select id="mode">
+          <option value="local" selected>Lokal (tanpa wallet)</option>
+          <option value="onchain">On-chain devnet (Phantom)</option>
+        </select>
+      </label>
+      <button id="btn-wallet" class="start" hidden>CONNECT WALLET</button>
       <button id="btn-start" class="start">▶ MULAI RONDE</button>
       <span class="result" id="result"></span>
     </div>
+    <p class="src" id="chain-status"></p>
     <p class="how">Cara main: tekan LONG bila yakin harga naik, SHORT bila turun, FLAT untuk mengunci PnL.
     Flip kapan pun selama ronde — PnL posisi lama terkunci saat flip. Kalahkan Ghost Bot (momentum) untuk menang.</p>
   </section>
@@ -86,12 +95,13 @@
     <ul class="status">
       <li><b class="ok">NYATA</b> Harga live SOL (Coinbase → Kraken → CoinGecko)</li>
       <li><b class="ok">NYATA</b> Health-check endpoint ER devnet MagicBlock</li>
-      <li><b class="stub-t">STUB</b> Event ronde: acak lokal, belum VRF on-chain</li>
-      <li><b class="stub-t">STUB</b> Flip/skor: lokal, belum transaksi ER</li>
-      <li><b class="stub-t">STUB</b> Leaderboard: localStorage, belum PDA on-chain</li>
+      <li><b class="ok">NYATA</b> Klien on-chain: builder 6 instruksi program (initialize/delegate/request_event/flip/settle/record) + wallet Phantom devnet — teruji unit + MagicSVM</li>
+      <li><b class="stub-t">BELUM LIVE</b> Program belum ter-deploy devnet (0 SOL devnet, faucet menolak) — tx on-chain belum terbukti live</li>
+      <li><b class="stub-t">STUB</b> Mode lokal: event acak lokal, flip/skor lokal, leaderboard localStorage</li>
     </ul>
   </aside>
 </main>
+<script src="src/vendor/solana-web3.iife.js"></script>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>
